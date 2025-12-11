@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: edusmart-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER:-edusmart}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-edusmart_secure_password}
+      POSTGRES_DB: ${DB_NAME:-edusmart_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-edusmart}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - edusmart-network
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: edusmart-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DATABASE_URL: postgresql://${DB_USER:-edusmart}:${DB_PASSWORD:-edusmart_secure_password}@postgres:5432/${DB_NAME:-edusmart_db}
+      JWT_SECRET: ${JWT_SECRET:-your_jwt_secret_key_change_in_production}
+      PORT: 5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./server/src:/app/src
+      - /app/node_modules
+    networks:
+      - edusmart-network
+    restart: unless-stopped
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: edusmart-client
+    depends_on:
+      - server
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:5000}
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./client/src:/app/src
+      - /app/node_modules
+    networks:
+      - edusmart-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  edusmart-network:
+    driver: bridge

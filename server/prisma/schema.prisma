@@ -1,0 +1,130 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+  TEACHER
+}
+
+enum GradeLevel {
+  BEM
+  BAC_MATH
+  BAC_SCIENCE
+  BAC_TECH
+  BAC_LIT
+  BAC_LANG
+  BAC_GESTION
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  fullName  String
+  role      Role     @default(STUDENT)
+  grade     GradeLevel?
+  points    Int      @default(0)
+  avatarUrl String?
+  isPremium Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  quizResults QuizResult[]
+  chatLogs    ChatLog[]
+  progress    UserProgress[]
+}
+
+model Subject {
+  id          String     @id @default(uuid())
+  name        String
+  icon        String?
+  gradeLevel  GradeLevel
+  description String?
+  
+  lessons     Lesson[]
+  quizzes     Quiz[]
+}
+
+model Lesson {
+  id        String   @id @default(uuid())
+  title     String
+  content   String?  @db.Text
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id])
+  
+  summaries Summary[]
+  createdAt DateTime @default(now())
+}
+
+model Summary {
+  id        String   @id @default(uuid())
+  title     String
+  fileUrl   String
+  fileType  String   @default("PDF") // PDF, HTML, VIDEO
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  
+  createdAt DateTime @default(now())
+}
+
+model Quiz {
+  id          String   @id @default(uuid())
+  title       String
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  difficulty  String   @default("MEDIUM") // EASY, MEDIUM, HARD
+  
+  questions   Question[]
+  results     QuizResult[]
+  createdAt   DateTime @default(now())
+}
+
+model Question {
+  id            String   @id @default(uuid())
+  text          String
+  options       String[] // Stored as JSON array in DB if supported, or handled by Prisma
+  correctAnswer Int      // Index of the correct option
+  explanation   String?
+  quizId        String
+  quiz          Quiz     @relation(fields: [quizId], references: [id])
+}
+
+model QuizResult {
+  id        String   @id @default(uuid())
+  score     Int
+  total     Int
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model ChatLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  message   String
+  response  String   @db.Text
+  createdAt DateTime @default(now())
+}
+
+model UserProgress {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  itemId    String   // ID of lesson or summary
+  itemType  String   // LESSON, SUMMARY
+  completed Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}
